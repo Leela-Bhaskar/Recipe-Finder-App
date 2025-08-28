@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recipe Finder</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9; /* slate-100 */
+        }
+        /* Simple animation for recipe cards */
+        .recipe-card {
+            transition: all 0.3s ease-in-out;
+        }
+        .recipe-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-900">Recipe Finder</h1>
+            <p class="mt-2 text-slate-600 max-w-2xl mx-auto">Enter an ingredient to discover delicious recipes from around the world.</p>
+        </header>
+
+        <main>
+            <!-- Search Bar -->
+            <div class="flex items-center max-w-xl mx-auto mb-8">
+                <input type="text" id="search-input" placeholder="e.g., chicken, beef, carrots" class="flex-grow bg-white border border-slate-300 focus:ring-indigo-500 focus:border-indigo-500 rounded-l-lg px-4 py-3 text-lg transition-colors duration-300">
+                <button id="search-button" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-r-lg text-lg transition-transform duration-200 ease-in-out transform hover:scale-105">
+                    <i class="fas fa-search"></i>
+                </button>
+            </div>
+
+            <!-- Results Section -->
+            <div id="results-container">
+                <!-- Initial State Message -->
+                <div id="initial-state" class="text-center text-slate-500 py-12">
+                    <i class="fas fa-utensils fa-3x mb-4"></i>
+                    <p>Your culinary adventure awaits!</p>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div id="loader" class="hidden text-center my-12">
+                    <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-500 mx-auto"></div>
+                </div>
+
+                <!-- Error Message -->
+                <div id="error-message" class="hidden text-center my-12 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg max-w-md mx-auto" role="alert">
+                    <strong class="font-bold">Oops!</strong>
+                    <span class="block sm:inline" id="error-text"></span>
+                </div>
+
+                <!-- Recipe Grid -->
+                <div id="recipe-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                    <!-- Recipes will be injected here -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- DOM Element References ---
+        const searchInput = document.getElementById('search-input');
+        const searchButton = document.getElementById('search-button');
+        const initialState = document.getElementById('initial-state');
+        const loader = document.getElementById('loader');
+        const errorMessage = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+        const recipeGrid = document.getElementById('recipe-grid');
+
+        // --- API Configuration ---
+        const apiBaseUrl = 'https://www.themealdb.com/api/json/v1/1/filter.php';
+
+        // --- Event Listeners ---
+        searchButton.addEventListener('click', fetchRecipes);
+        searchInput.addEventListener('keyup', (event) => {
+            if (event.key === 'Enter') {
+                fetchRecipes();
+            }
+        });
+
+        // --- Functions ---
+
+        /**
+         * Fetches recipes from TheMealDB API based on user's ingredient search.
+         */
+        async function fetchRecipes() {
+            const ingredient = searchInput.value.trim();
+            if (!ingredient) {
+                showError('Please enter an ingredient to search for.');
+                return;
+            }
+
+            showLoading();
+            
+            const apiUrl = `${apiBaseUrl}?i=${ingredient}`;
+
+            try {
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+
+                if (data.meals) {
+                    displayRecipes(data.meals);
+                } else {
+                    showError(`No recipes found for "${ingredient}". Please try another ingredient.`);
+                }
+            } catch (error) {
+                console.error('Fetch Error:', error);
+                showError('Could not fetch recipes. Please check your network connection.');
+            }
+        }
+
+        /**
+         * Renders the fetched recipes into the recipe grid.
+         * @param {Array} recipes - An array of recipe objects from the API.
+         */
+        function displayRecipes(recipes) {
+            hideAllSections();
+            recipeGrid.innerHTML = ''; // Clear previous results
+
+            recipes.forEach(recipe => {
+                const recipeCard = document.createElement('div');
+                recipeCard.className = 'recipe-card bg-white rounded-lg shadow-md overflow-hidden';
+                
+                recipeCard.innerHTML = `
+                    <a href="https://www.themealdb.com/meal/${recipe.idMeal}" target="_blank" rel="noopener noreferrer">
+                        <img src="${recipe.strMealThumb}" alt="${recipe.strMeal}" class="w-full h-48 object-cover">
+                        <div class="p-4">
+                            <h3 class="font-bold text-lg text-slate-800">${recipe.strMeal}</h3>
+                        </div>
+                    </a>
+                `;
+                recipeGrid.appendChild(recipeCard);
+            });
+        }
+
+        /**
+         * Shows the loading spinner and hides other sections.
+         */
+        function showLoading() {
+            hideAllSections();
+            loader.classList.remove('hidden');
+        }
+
+        /**
+         * Displays an error message to the user.
+         * @param {string} message - The error message to display.
+         */
+        function showError(message) {
+            hideAllSections();
+            errorText.textContent = message;
+            errorMessage.classList.remove('hidden');
+        }
+
+        /**
+         * Hides all main content sections (initial, loader, error, grid).
+         */
+        function hideAllSections() {
+            initialState.classList.add('hidden');
+            loader.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            recipeGrid.innerHTML = ''; // Clear the grid when hiding
+        }
+    </script>
+
+</body>
+</html>
